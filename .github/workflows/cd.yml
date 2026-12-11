@@ -13,7 +13,7 @@ on:
             setup:         per-stack setup (python-version | node-version | go-version,
                            package-manager [node], working-directory [any], install-command [node])
             lint:          lint config (paths [python|go], commands [node], args/version [go])
-            test:          test config (paths [python|go], commands [node], args, env,
+            test:          test config (paths [python|go], commands [node], args, env, mysql-image [python],
                            e2e-command [node], playwright [node], playwright-report-path [node])
             image:         { name, context, dockerfile, build-args, cache-scope, platforms }
             deploy:        { manifest-path, tag-paths }
@@ -130,7 +130,8 @@ jobs:
                 python_version: (.setup["python-version"] // "3.12"),
                 pytest_paths: (.test.paths // "."),
                 pytest_args: (.test.args // ""),
-                pytest_env: ((.test.env // {}) | tostring)
+                pytest_env: ((.test.env // {}) | tostring),
+                mysql_image: (.test["mysql-image"] // "")
               })),
               node_lint: (changed_only("node") | map({
                 name,
@@ -220,6 +221,7 @@ jobs:
       pytest-paths: ${{ matrix.pytest_paths }}
       pytest-args: ${{ matrix.pytest_args }}
       pytest-env: ${{ matrix.pytest_env }}
+      mysql-image: ${{ matrix.mysql_image }}
     secrets: inherit
 
   lint-node:

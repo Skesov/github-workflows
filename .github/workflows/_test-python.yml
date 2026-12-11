@@ -19,6 +19,10 @@ on:
         description: 'Environment variables for pytest as JSON (e.g. {"KEY": "value"})'
         type: string
         default: "{}"
+      mysql-image:
+        description: "MySQL image to start for the tests (e.g. mysql:9); empty means none. Listens on 127.0.0.1:3307, root password rootpw, database greek_test"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -51,6 +55,22 @@ jobs:
         env:
           PYTEST_ENV: ${{ inputs.pytest-env }}
         run: echo "$PYTEST_ENV" | jq -r 'to_entries[] | "\(.key)=\(.value)"' >> "$GITHUB_ENV"
+        shell: bash
+
+      - name: Start MySQL
+        if: inputs.mysql-image != ''
+        env:
+          MYSQL_IMAGE: ${{ inputs.mysql-image }}
+        run: |
+          docker run -d --name ci-mysql -e MYSQL_ROOT_PASSWORD=rootpw -e MYSQL_DATABASE=greek_test \
+            -p 127.0.0.1:3307:3306 "$MYSQL_IMAGE" \
+            --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_as_cs
+          for _ in $(seq 1 60); do
+            docker exec ci-mysql mysqladmin ping -h 127.0.0.1 -uroot -prootpw --silent && exit 0
+            sleep 2
+          done
+          docker logs ci-mysql
+          exit 1
         shell: bash
 
       - name: pytest
