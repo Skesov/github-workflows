@@ -12,6 +12,7 @@ on:
             package-path:  release-please key (must match release-please-config.json)
             setup:         per-stack setup (python-version | node-version | go-version,
                            package-manager [node], working-directory [any], install-command [node])
+            checks:        false = skip lint and test jobs for this component (they already ran on the pull request); default true
             lint:          lint config (paths [python|go], commands [node], args/version [go])
             test:          test config (paths [python|go], commands [node], args, env, mysql-image [python],
                            e2e-command [node], playwright [node], playwright-report-path [node])
@@ -119,13 +120,14 @@ jobs:
           MATRIX_JQ: |
             def changed_only(s):
               [.[] | select(.stack == s and (.name | IN($changed[])))];
+            def checked(s): changed_only(s) | map(select(.checks != false));
             {
-              python_lint: (changed_only("python") | map({
+              python_lint: (checked("python") | map({
                 name,
                 python_version: (.setup["python-version"] // "3.12"),
                 ruff_paths: (.lint.paths // ".")
               })),
-              python_test: (changed_only("python") | map({
+              python_test: (checked("python") | map({
                 name,
                 python_version: (.setup["python-version"] // "3.12"),
                 pytest_paths: (.test.paths // "."),
@@ -133,7 +135,7 @@ jobs:
                 pytest_env: ((.test.env // {}) | tostring),
                 mysql_image: (.test["mysql-image"] // "")
               })),
-              node_lint: (changed_only("node") | map({
+              node_lint: (checked("node") | map({
                 name,
                 node_version: (.setup["node-version"] // "22"),
                 package_manager: (.setup["package-manager"] // "pnpm"),
@@ -141,7 +143,7 @@ jobs:
                 install_command: (.setup["install-command"] // ""),
                 lint_commands: (.lint.commands // "")
               })),
-              node_test: (changed_only("node") | map({
+              node_test: (checked("node") | map({
                 name,
                 node_version: (.setup["node-version"] // "22"),
                 package_manager: (.setup["package-manager"] // "pnpm"),
@@ -153,14 +155,14 @@ jobs:
                 playwright: (.test.playwright // false),
                 playwright_report_path: (.test["playwright-report-path"] // "playwright-report/")
               })),
-              go_lint: (changed_only("go") | map({
+              go_lint: (checked("go") | map({
                 name,
                 go_version: (.setup["go-version"] // "stable"),
                 working_directory: (.setup["working-directory"] // "."),
                 golangci_version: (.lint.version // "latest"),
                 lint_args: (.lint.args // "")
               })),
-              go_test: (changed_only("go") | map({
+              go_test: (checked("go") | map({
                 name,
                 go_version: (.setup["go-version"] // "stable"),
                 working_directory: (.setup["working-directory"] // "."),
