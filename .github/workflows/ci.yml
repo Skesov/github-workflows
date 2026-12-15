@@ -80,9 +80,10 @@ jobs:
         env:
           MYSQL_IMAGE: ${{ inputs.mysql-image }}
         run: |
-          docker run -d --name ci-mysql -e MYSQL_ROOT_PASSWORD=rootpw -e MYSQL_DATABASE=greek_test \
+          docker run -d --name ci-mysql --tmpfs /var/lib/mysql -e MYSQL_ROOT_PASSWORD=rootpw -e MYSQL_DATABASE=greek_test \
             -p 127.0.0.1:3307:3306 "$MYSQL_IMAGE" \
-            --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_as_cs
+            --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_as_cs \
+            --skip-log-bin --innodb-flush-log-at-trx-commit=0 --innodb-doublewrite=OFF
           for _ in $(seq 1 60); do
             docker exec ci-mysql mysqladmin ping -h 127.0.0.1 -uroot -prootpw --silent && exit 0
             sleep 2
